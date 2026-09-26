@@ -2254,7 +2254,15 @@ transaction_fiber (TransactionData *data)
   g_autoptr (GPtrArray) jobs         = NULL;
   g_autoptr (GHashTable) errored     = NULL;
 
-  bz_weak_get_or_return_reject (self, data->self);
+  self = g_weak_ref_get (data->self);
+  if (self == NULL)
+    {
+      dex_channel_close_send (channel);
+      return dex_future_new_reject (
+          G_IO_ERROR,
+          G_IO_ERROR_CANCELLED,
+          "Object was discarded");
+    }
 
   transactions = g_ptr_array_new_with_free_func (g_object_unref);
   entries      = g_ptr_array_new_with_free_func (g_object_unref);
