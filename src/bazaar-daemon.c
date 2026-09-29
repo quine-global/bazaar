@@ -81,6 +81,7 @@ static DBusHandlerResult handle_launch_search (DBusConnection *connection, DBusM
 static DBusHandlerResult handle_relaunch (DBusConnection *connection, DBusMessage *message);
 static DBusHandlerResult handle_quit (DBusConnection *connection, DBusMessage *message);
 static int               on_signal (sd_event_source *s, const struct signalfd_siginfo *si, void *userdata);
+static DBusHandlerResult on_disconnect_filter (DBusConnection *connection, DBusMessage *message, void *user_data);
 static int               forward_to_running_daemon (DBusConnection *forward_bus, int argc, char *argv[]);
 static char            **read_strv_arg (DBusMessageIter *iter);
 static void              append_meta (DBusMessageIter *dict_iter, const char *key, const char *value);
@@ -134,7 +135,17 @@ main (int argc, char *argv[])
       return 1;
     }
 
+  /*
+   * We handle disconnection ourselves (below) instead of letting libdbus
+   * call exit() directly, so that the spawned app is also torn down.
+   * Without this, a daemon that loses its bus connection mid-startup
+   * (e.g. during a slow Flatpak sandbox launch) keeps running as a
+   * "ghost" that no longer holds BUS_NAME, breaking the single-instance
+   * guard below and allowing a second click to spawn a whole new,
+   * duplicate instance.
+   */
   dbus_connection_set_exit_on_disconnect (bus, FALSE);
+  dbus_connection_add_filter (bus, on_disconnect_filter, NULL, NULL);
   dbus_connection_set_watch_functions (bus, add_watch, remove_watch, watch_toggled, NULL, NULL);
   dbus_connection_set_timeout_functions (bus, add_timeout, remove_timeout, timeout_toggled, NULL, NULL);
 
@@ -1035,4 +1046,20 @@ on_signal (sd_event_source               *s,
   sd_event_exit (event, 0);
 
   return 0;
+}
+
+static DBusHandlerResult
+on_disconnect_filter (DBusConnection *connection, DBusMessage *message, void *user_data)
+{
+  if (!dbus_message_is_signal (message, DBUS_INTERFACE_LOCAL, "Disconnected"))
+    return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+
+  log_msg ("Lost session bus connection, shutting down");
+
+  if (child_pid > 0)
+    kill (child_pid, SIGTERM);
+
+  sd_event_exit (event, 1);
+
+  return DBUS_HANDLER_RESULT_HANDLED;
 }
