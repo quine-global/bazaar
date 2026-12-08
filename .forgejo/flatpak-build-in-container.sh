@@ -31,7 +31,7 @@ flatpak-builder --disable-rofiles-fuse --force-clean \
 flatpak build-bundle /work/build-repo /work/app.flatpak "$APP" stable --arch="$ARCH"
 
 if [ "$UPLOAD" != 1 ]; then
-  echo "== built; not uploading (only pushes to quine upload)"
+  echo "== built; not uploading (only pushes to main upload)"
   exit 0
 fi
 

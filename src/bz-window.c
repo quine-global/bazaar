@@ -431,11 +431,13 @@ static char *
 format_title (gpointer    object,
               const char *title)
 {
+  /* Quine Linux: the window title is "Central Package", the app's name in
+     Quine Linux's menu, instead of "Bazaar". Not translated: no catalog
+     has the string. */
   // Translators: Please treat "Bazaar" as a brand name and avoid translating.
   if (title == NULL || *title == '\0' || g_strcmp0 (title, _ ("Bazaar")) == 0)
-    return g_strdup (_ ("Bazaar"));
-  /* Translators: Please treat "Bazaar" as a brand name and avoid translating. %s is the title of the current page. */
-  return g_strdup_printf (_ ("Bazaar — %s"), title);
+    return g_strdup ("Central Package");
+  return g_strdup_printf ("Central Package — %s", title);
 }
 
 static gboolean
