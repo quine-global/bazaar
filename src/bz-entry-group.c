@@ -1614,9 +1614,15 @@ reap_user_data_then (DexFuture *future,
                      GWeakRef  *wr)
 {
   g_autoptr (BzEntryGroup) self = NULL;
+  g_autoptr (GError) local_error = NULL;
 
   bz_weak_get_or_return_reject (self, wr);
+  /* Cleared on failure too, or every later attempt would get this one's
+   * error back (including deleting permanently after the Trash failed). */
   dex_clear (&self->reap_user_data_future);
+
+  if (dex_future_get_value (future, &local_error) == NULL)
+    return dex_future_new_for_error (g_steal_pointer (&local_error));
 
   self->user_data_size = 0;
   g_object_notify_by_pspec (G_OBJECT (self), props[PROP_USER_DATA_SIZE]);
@@ -1633,8 +1639,28 @@ bz_entry_group_reap_user_data (BzEntryGroup *self)
   if (self->reap_user_data_future != NULL)
     return dex_ref (self->reap_user_data_future);
 
-  self->reap_user_data_future = dex_future_then (
+  self->reap_user_data_future = dex_future_finally (
       bz_reap_user_data_dex (self->id),
+      (DexFutureCallback) reap_user_data_then,
+      bz_track_weak (self),
+      bz_weak_release);
+
+  return dex_ref (self->reap_user_data_future);
+}
+
+/* Like bz_entry_group_reap_user_data(), but deletes the data permanently
+ * instead of moving it to the Trash. */
+DexFuture *
+bz_entry_group_delete_user_data (BzEntryGroup *self)
+{
+  dex_return_error_if_fail (BZ_IS_ENTRY_GROUP (self));
+  dex_return_error_if_fail (self->id != NULL);
+
+  if (self->reap_user_data_future != NULL)
+    return dex_ref (self->reap_user_data_future);
+
+  self->reap_user_data_future = dex_future_finally (
+      bz_delete_user_data_dex (self->id),
       (DexFutureCallback) reap_user_data_then,
       bz_track_weak (self),
       bz_weak_release);

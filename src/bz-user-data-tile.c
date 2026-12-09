@@ -27,6 +27,7 @@
 #include "bz-user-data-page.h"
 #include "bz-user-data-tile.h"
 #include "env.h"
+#include "bz-entry-group-util.h"
 #include "error.h"
 #include "util.h"
 
@@ -146,20 +147,17 @@ reap_user_data_done (DexFuture *future,
                      GWeakRef  *wr)
 {
   g_autoptr (BzUserDataTile) self = NULL;
-  g_autoptr (GError) local_error  = NULL;
+  const GValue *value             = NULL;
 
-  dex_future_get_value (future, &local_error);
+  /* bz_remove_user_data_interactive() has shown any error; TRUE means the
+     data is gone. */
+  value = dex_future_get_value (future, NULL);
 
   self = g_weak_ref_get (wr);
   if (self == NULL)
     return dex_future_new_true ();
 
-  if (local_error != NULL)
-    bz_show_error_for_widget (
-        GTK_WIDGET (gtk_widget_get_root (GTK_WIDGET (self))),
-        _ ("Failed to Remove User Data"),
-        local_error->message);
-  else
+  if (value != NULL && G_VALUE_HOLDS_BOOLEAN (value) && g_value_get_boolean (value))
     {
       g_signal_connect (self->revealer, "notify::child-revealed",
                         G_CALLBACK (revealed_cb), self);
@@ -185,7 +183,7 @@ remove_cb (BzUserDataTile *self,
   if (self->group == NULL)
     return;
 
-  future = bz_entry_group_reap_user_data (self->group);
+  future = bz_remove_user_data_interactive (GTK_WIDGET (self), self->group, NULL);
   if (future != NULL)
     dex_future_disown (dex_future_finally (
         dex_ref (future),

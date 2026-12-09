@@ -1192,13 +1192,10 @@ transact_fiber (TransactData *data)
     return dex_future_new_for_error (g_steal_pointer (&local_error));
 
   // Handle user data deletion
+  /* Not awaited: if the Trash fails, this asks what to do, and the
+     transaction is already done. */
   if (delete_user_data)
-    {
-      if (data->group != NULL)
-        bz_entry_group_reap_user_data (data->group);
-      else
-        dex_future_disown (bz_reap_user_data_dex (id_dup));
-    }
+    dex_future_disown (bz_remove_user_data_interactive (NULL, data->group, id_dup));
 
   RUN_HOOK (BZ_HOOK_SIGNAL_AFTER_TRANSACTION);
 #undef RUN_HOOK
