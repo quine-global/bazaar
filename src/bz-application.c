@@ -3988,6 +3988,47 @@ get_or_create_window (BzApplication *self)
   return new_window (self);
 }
 
+/* Quine Linux: each Bazaar session (the main window opening while none is)
+ * appends its start, in Unix seconds, to $XDG_STATE_HOME/bazaar/sessions
+ * (for the Flatpak, ~/.var/app/io.github.kolunmi.Bazaar/.local/state), the
+ * last 10 kept. Quine Linux's start menu marks apps installed since the
+ * second-to-last session as new (/usr/libexec/quine-linux/new-apps). */
+static void
+record_session (void)
+{
+  g_autofree char *dir      = NULL;
+  g_autofree char *path     = NULL;
+  g_autofree char *contents = NULL;
+  g_auto (GStrv) lines      = NULL;
+  g_autoptr (GString) out   = NULL;
+  g_autoptr (GError) error  = NULL;
+  guint n                   = 0;
+  guint first               = 0;
+
+  dir  = g_build_filename (g_get_user_state_dir (), "bazaar", NULL);
+  path = g_build_filename (dir, "sessions", NULL);
+  if (g_mkdir_with_parents (dir, 0700) != 0)
+    {
+      g_warning ("Couldn't record this session: can't create %s", dir);
+      return;
+    }
+
+  out = g_string_new (NULL);
+  if (g_file_get_contents (path, &contents, NULL, NULL))
+    {
+      lines = g_strsplit (g_strstrip (contents), "\n", -1);
+      n     = g_strv_length (lines);
+      first = n > 9 ? n - 9 : 0;
+      for (guint i = first; i < n; i++)
+        if (*lines[i] != '\0')
+          g_string_append_printf (out, "%s\n", lines[i]);
+    }
+  g_string_append_printf (out, "%" G_GINT64_FORMAT "\n", g_get_real_time () / G_USEC_PER_SEC);
+
+  if (!g_file_set_contents (path, out->str, out->len, &error))
+    g_warning ("Couldn't record this session in %s: %s", path, error->message);
+}
+
 static GtkWindow *
 new_window (BzApplication *self)
 {
@@ -4009,6 +4050,7 @@ new_window (BzApplication *self)
     }
   else
     {
+      record_session ();
       g_settings_get (self->settings, "window-dimensions", "(ii)", &width, &height);
 
       g_signal_connect_object (
