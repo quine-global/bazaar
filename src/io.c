@@ -19,6 +19,7 @@
  */
 
 #include "io.h"
+#include <glib/gi18n.h>
 #include <bzvala.h>
 #include "env.h"
 
@@ -28,6 +29,8 @@ static DexFuture *
 reap_path_fiber (char *path);
 static DexFuture *
 reap_app_dir_fiber (char *path);
+static DexFuture *
+delete_user_data_fiber (char *app_id);
 
 static DexFuture *
 file_measure_disk_usage_dex (GFile *file);
@@ -224,6 +227,36 @@ reap_app_dir_fiber (char *path)
 }
 
 static DexFuture *
+delete_user_data_fiber (char *app_id)
+{
+  g_autofree char *path  = bz_dup_user_data_path (app_id);
+  g_autoptr (GFile) file = g_file_new_for_path (path);
+  g_autoptr (GError) error = NULL;
+  GFileType type         = G_FILE_TYPE_UNKNOWN;
+
+  type = g_file_query_file_type (file, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL);
+  if (type == G_FILE_TYPE_UNKNOWN)
+    return dex_future_new_true ();
+
+  /* A symlink is removed as a link: never delete what it points to. */
+  if (type != G_FILE_TYPE_DIRECTORY)
+    {
+      if (!g_file_delete (file, NULL, &error))
+        return dex_future_new_for_error (g_steal_pointer (&error));
+      return dex_future_new_true ();
+    }
+
+  bz_reap_file (file);
+
+  if (g_file_query_file_type (file, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL) != G_FILE_TYPE_UNKNOWN)
+    return dex_future_new_reject (
+        G_IO_ERROR, G_IO_ERROR_FAILED,
+        _ ("Some files in %s could not be deleted"), path);
+
+  return dex_future_new_true ();
+}
+
+static DexFuture *
 reap_user_data_fiber (char *app_id)
 {
   g_autofree char *path = bz_dup_user_data_path (app_id);
@@ -283,6 +316,20 @@ bz_reap_user_data_dex (const char *app_id)
       bz_get_io_scheduler (),
       bz_get_dex_stack_size (),
       (DexFiberFunc) reap_user_data_fiber,
+      g_strdup (app_id), g_free);
+}
+
+/* Deletes an app's data permanently, for when it can't be moved to the
+ * Trash. Unlike bz_reap_path_dex(), it fails if anything is left behind. */
+DexFuture *
+bz_delete_user_data_dex (const char *app_id)
+{
+  dex_return_error_if_fail (app_id != NULL);
+  return dex_limiter_run (
+      bz_get_io_limiter (),
+      bz_get_io_scheduler (),
+      bz_get_dex_stack_size (),
+      (DexFiberFunc) delete_user_data_fiber,
       g_strdup (app_id), g_free);
 }
 

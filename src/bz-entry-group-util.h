@@ -32,4 +32,9 @@ bz_entry_group_find_entry (BzEntryGroup *group,
                            GtkWidget *window,
                            GError   **error);
 
+DexFuture *
+bz_remove_user_data_interactive (GtkWidget    *widget,
+                                 BzEntryGroup *group,
+                                 const char   *app_id);
+
 G_END_DECLS

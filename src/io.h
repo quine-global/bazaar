@@ -59,6 +59,9 @@ DexFuture *
 bz_reap_user_cache_dex (const char *app_id);
 
 DexFuture *
+bz_delete_user_data_dex (const char *app_id);
+
+DexFuture *
 bz_get_user_sizes_dex (const char *app_id);
 
 DexFuture *

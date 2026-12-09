@@ -159,6 +159,9 @@ DexFuture *
 bz_entry_group_reap_user_data (BzEntryGroup *self);
 
 DexFuture *
+bz_entry_group_delete_user_data (BzEntryGroup *self);
+
+DexFuture *
 bz_entry_group_reap_user_cache (BzEntryGroup *self);
 
 void
