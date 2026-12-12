@@ -23,6 +23,7 @@
 #define G_LOG_DOMAIN  "BAZAAR::ENTRY"
 #define BAZAAR_MODULE "entry"
 
+#include <string.h>
 #include <json-glib/json-glib.h>
 
 #include "bz-app-permissions.h"
@@ -2318,6 +2319,10 @@ bz_entry_calc_usefulness (BzEntry *self)
   priv = bz_entry_get_instance_private (self);
 
   score += priv->is_flathub ? 1000 : 0;
+  /* Quine Linux: our own builds (the `quine` remote, flatpak.quineglobal.com:
+     Falkon, KeyMaker, Remmina, this app) win over Flathub's of the same app,
+     so they're the copy shown and installed. */
+  score += priv->unique_id != NULL && strstr (priv->unique_id, "::quine::") != NULL ? 2000 : 0;
 
   score += priv->title != NULL ? 5 : 0;
   score += priv->description != NULL ? 1 : 0;
