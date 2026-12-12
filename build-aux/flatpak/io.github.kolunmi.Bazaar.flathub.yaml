@@ -26,6 +26,8 @@ finish-args:
   - --filesystem=/var/tmp
   # We need to be able to clean up application data
   - --filesystem=~/.var/app
+  # Plasma's colours for libadwaita (kde-gtk-config's ColorizeAdwaita, on in Quine Linux)
+  - --filesystem=xdg-config/gtk-4.0:ro
   # Not having this makes it so libflatpak misbehaves and can't detect all flatpaks installed by users properly
   # "(x) flatpaks need to be updated" when they in fact don't
   - --system-talk-name=org.freedesktop.Accounts
