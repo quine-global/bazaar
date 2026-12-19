@@ -29,11 +29,11 @@ fi
 cache=/var/cache/quine-flatpak
 
 # The architecture to build: the job's FLATPAK_ARCH, or the host's own.
-# The aarch64 job runs on runner-arm64-linux-emulated (since 2026-12-19,
-# off runner-arm64-linux, whose root disk these caches filled): x86 hosts
-# that run aarch64 under QEMU (binfmt), so the container is asked for by
-# platform. Each architecture has its own build cache; the SDK
-# installation holds both.
+# The aarch64 job runs on runner-arm64-linux, natively: under QEMU's
+# user-mode emulation (runner-arm64-linux-emulated, tried 2026-12-19)
+# bubblewrap can't make its namespaces, so flatpak-builder fails. The
+# container is still asked for by platform. Each architecture has its own
+# build cache; the SDK installation holds both.
 arch=${FLATPAK_ARCH:-$(uname -m)}
 case $arch in
   x86_64) platform=linux/amd64 ;;
@@ -44,6 +44,24 @@ case $arch in
     ;;
 esac
 mkdir -p "$cache/sdk" "$cache/bazaar-$arch"
+
+# Keep the caches under $cap GB (they once filled runner-arm64-linux's
+# disk): drop other apps' build caches, least recently used first, but
+# none used in the last two hours, which may be a running build's. Not
+# the SDK installation, which every build shares.
+cap=${FLATPAK_CACHE_CAP_GB:-30}
+own="$cache/bazaar-$arch"
+touch "$own"
+while used=$(du -s -BG "$cache" | cut -f1 | tr -d G) && [ "$used" -gt "$cap" ]; do
+  old=$(find "$cache" -mindepth 1 -maxdepth 1 -type d ! -name sdk ! -path "$own" \
+    -mmin +120 -printf '%T@ %p\n' | sort -n | head -1 | cut -d' ' -f2-)
+  if [ -z "$old" ]; then
+    echo "Flatpak caches at ${used}G, over ${cap}G, with nothing to drop" >&2
+    break
+  fi
+  echo "Flatpak caches at ${used}G, over ${cap}G: removing $old"
+  rm -rf "$old"
+done
 
 exec podman run --rm --privileged --platform "$platform" \
   -v "$PWD":/src:ro \

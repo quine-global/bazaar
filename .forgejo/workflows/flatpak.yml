@@ -39,7 +39,7 @@ jobs:
         run: bash .forgejo/flatpak-publish.sh
 
   aarch64:
-    runs-on: runner-arm64-linux-emulated
+    runs-on: runner-arm64-linux
     steps:
       - uses: https://forge.in.quineglobal.com/quine-global/mirror-actions-checkout@v4
       - name: Build (and upload, on main)
