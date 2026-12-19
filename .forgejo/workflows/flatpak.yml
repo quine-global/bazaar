@@ -29,19 +29,21 @@ env:
 
 jobs:
   x86_64:
-    runs-on: runner-x86-linux
+    runs-on: runner-x86-linux-any
     steps:
       - uses: https://forge.in.quineglobal.com/quine-global/mirror-actions-checkout@v4
       - name: Build (and upload, on main)
         env:
           MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          FLATPAK_ARCH: x86_64
         run: bash .forgejo/flatpak-publish.sh
 
   aarch64:
-    runs-on: runner-arm64-linux
+    runs-on: runner-arm64-linux-emulated
     steps:
       - uses: https://forge.in.quineglobal.com/quine-global/mirror-actions-checkout@v4
       - name: Build (and upload, on main)
         env:
           MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+          FLATPAK_ARCH: aarch64
         run: bash .forgejo/flatpak-publish.sh
